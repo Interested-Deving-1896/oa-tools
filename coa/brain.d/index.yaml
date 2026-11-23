@@ -13,5 +13,5 @@ distributions:
     file: "manjaro.bash.tmpl"
 
   - id: "fedora"
-    like: ["nobara"]
+    like: ["nobara", "rocky", "almalinux", "centos"]
     file: "fedora.bash.tmpl"
