@@ -234,3 +234,17 @@ Further log inspection on the same CI attempt found:
 - Fedora 43 failed its preflight because the workflow expected `/vagrant/brain/profile`, which was absent in the checked-out workspace. This is a fixture/path wiring failure; it is distinct from the Debian guest-side profile-discovery failure.
 - Alpine 3.23, Ubuntu 26.04, and Rocky Linux 10 each reached the guest command sequence (`oa --help`, `coa --help`, then `coa remaster --mode clone`) and exited with status 255 during the remaster SSH command. The captured log tail does not expose the underlying guest-side diagnostic, so the cause remains **unclassified**; collect verbose Vagrant/SSH output and guest logs before assigning blame.
 - These samples show the matrix has multiple independent test-harness/profile/guest-execution issues. They do not justify suppressing or skipping distro coverage. Fix the shared setup where evidence supports it, and retain per-distro diagnostics for the remaining failures.
+
+
+## Security finding: legacy `status` output is not safe to reproduce
+
+A direct inspection of legacy `src/commands/status.ts` and its `src/krill/components/information.tsx` implementation shows that `eggs status` renders configured live-user credentials and the root password (`user_opt/user_opt_passwd` and `root_passwd`) in clear text as part of its normal information screen. The `--verbose` flag controls logging verbosity; it does not gate those credential fields.
+
+The new-generation `coa detect` command is a read-only host/distro diagnostic and does not expose those settings. This is a safer architectural distinction, not a parity defect to close by copying the legacy output. The migration disposition for the credential-display portion is **EXCLUDE**: never print passwords or password-equivalent material in status/detect output, including under verbose mode. If operators need configuration diagnostics, expose only presence/validity indicators and redact values. Add a security regression test before expanding this surface.
+
+The legacy information screen also reports snapshot paths and names, kernel/initrd paths, distro compatibility, CPU details, UEFI state, container/chroot/host context, init system, and installer availability. These may be considered individually for safe, read-only equivalents, but none should be assumed equivalent merely because both commands are diagnostic.
+
+Evidence:
+- Legacy source: `Interested-Deving-1896/penguins-eggs:all-features`, `src/commands/status.ts`
+- Legacy renderer: `src/krill/components/information.tsx`
+- Target source: `Interested-Deving-1896/oa-tools:gme/port-all-features-inventory`, `coa/pkg/cmd/detect.go`
