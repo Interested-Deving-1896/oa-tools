@@ -105,3 +105,37 @@ Prioritize runtime behavior and user-facing capabilities over copying repository
 ## Safety boundaries
 
 This inventory does not authorize force-pushes, branch deletion, history replacement, credential migration, upstream writes, or blind merges. Existing protected branches and preservation refs must remain untouched. Changes should be opt-in, reviewable, and reversible.
+
+
+## First command-level mapping (source and target trees inspected 2026-11-23)
+
+This is an initial evidence-backed map of command surfaces, not yet a semantic parity audit. A matching command name is not proof of equivalent behavior; compare flags, side effects, outputs, failure modes, permissions, and platform support before marking parity complete.
+
+| Legacy command area (src/commands) | New-generation surface observed | Initial disposition | Required follow-up |
+|---|---|---|---|
+| produce.ts | coa remaster (remaster.go) | ADAPT / candidate ALREADY-PRESENT | Compare all produce modes, clone/homecrypt/fullcrypt behavior, compression flags, output layout, cleanup, and generated ISO contents. |
+| adapt.ts | coa adapt (adapt.go) | ALREADY-PRESENT candidate | Verify VM detection and supported display backends; current target implementation tries fixed xrandr outputs and suppresses errors. |
+| calamares.ts, krill.ts | coa sysinstall calamares, coa sysinstall krill | ALREADY-PRESENT candidate | Compare installer configuration, partitioning, encryption, bootloader, and post-install behavior. |
+| status.ts | coa detect (detect.go) | ADAPT | Target detect is explicitly read-only host/distro reporting; establish which legacy status fields have equivalents. |
+| export/* | coa export iso, coa export pkg | ALREADY-PRESENT candidate | Validate remote destination configuration, auth model, cleanup safety, checksums, retries, and non-Proxmox support. |
+| kill.ts | coa kill | ALREADY-PRESENT candidate | Compare process selection and termination safeguards. |
+| wardrobe/* | coa wardrobe subcommands | ALREADY-PRESENT candidate | Compare catalog format, remote sources, signature/trust model, install/update/rollback behavior. |
+| tools/*, setup/* | coa tools, coa tools build/clean | ADAPT | Map every tool and setup action, prerequisites, privilege boundaries, and distro-specific package manager behavior. |
+| ai.ts | No direct AI command observed in target command directory | DEFER / ADAPT | Define provider-neutral MCP/API contract and execution boundary before implementation. |
+| android/ | No direct Android command observed in target command directory | DEFER | Determine supported Android/GKI/GSI scope and whether this belongs in a separate integration. |
+| ipfs.ts, lfs.ts | No direct matching command observed | DEFER / ADAPT | Determine whether content-addressed distribution and large-file handling remain product requirements; define storage abstraction. |
+| gui.ts | No direct matching command observed | DEFER | Identify supported UI architecture and avoid importing legacy Ink/React runtime into Go/C without a deliberate design. |
+| config.ts, cuckoo.ts, dad.ts, mom.ts, love.ts, st.ts, update.ts | No direct matching command name established | UNCLASSIFIED | Inspect behavior and call graph before deciding whether each maps to existing target packages, needs an adapter, or is obsolete. |
+
+### Target-side command surfaces confirmed
+
+The new-generation Go/C repository currently exposes these command files under coa/pkg/cmd: adapt, detect, export (ISO/package subcommands), kill, remaster, sysinstall (Calamares/Krill), tools (build/clean), version, and wardrobe (get/list/show/wear). This means the target already has meaningful overlap with the legacy command vocabulary. The next work must be behavior-level comparison, not duplicating those commands.
+
+### Important implementation observations
+
+- coa remaster detects the distro, loads a Brain profile, generates an execution plan, ensures bootloaders, generates exclusions, and invokes the C oa engine. It has --mode, --path, and --stop-after flags. Do not assume this yet matches every legacy eggs produce option.
+- coa detect documents itself as read-only and prints distro/family/codename/release fields.
+- coa adapt currently tries xrandr --output Virtual-0..Virtual-3 --auto and ignores errors. This is a narrower implementation than a general VM/display adaptation claim unless proven otherwise.
+- coa sysinstall is a parent command with Calamares and Krill children, matching the legacy installer command families at a high level.
+- coa export currently contains hard-coded remote host/path constants in export.go; this is a configuration/security portability issue to resolve before claiming export parity or enabling unattended production use.
+- Command source inspection has not yet covered all legacy command bodies or all target package internals. No behavior has been declared fully equivalent on command-name matching alone.
