@@ -28,7 +28,7 @@ Vagrant.configure("2") do |config|
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provision "shell", inline: <<-SHELL
     set -eux
-    # todo
-    date
+    # The C binary needs the legacy libcrypt ABI; dracut-live provides dmsquash-live.
+    dnf install -y libxcrypt-compat dracut-live
   SHELL
 end
