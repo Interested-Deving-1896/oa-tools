@@ -205,3 +205,23 @@ Target `coa/pkg/engine/generate_plan.go` injects a default live user when a prof
 ### Revised parity disposition
 
 The earlier high-level table's Calamares and Krill entries remain **candidate overlaps only**. Krill is now classified as **NOT IMPLEMENTED / critical blocker** based on the target package source. Calamares is **ADAPT / security review required**, not equivalent. No runtime implementation or tests were changed in this audit pass.
+
+
+## CI execution audit: PR #13 (2026-11-23)
+
+The PR's current CI is not green. Workflow runs associated with inventory commit `620533218a426cd055a90df14f86d83fcd00dc49` include the following observed results (the jobs checked out GitHub's synthetic PR merge commit `424cb3fa0a3a3cb361d0b47fbb18dd37c35d055e`):
+
+- PR Automation completed successfully; this validates the automation workflow only, not the application build or migration.
+- The Arch Linux Vagrant build failed before its test script could run: the runner shell reported `vagrant: command not found` when the workflow attempted `vagrant ssh`. This is a CI runner provisioning/dependency issue unless a prior setup step is added or the test is moved to an environment with Vagrant installed.
+- The Debian 13 Vagrant build provisioned a guest and built/ran the CLI help checks, but the remaster integration step failed with `Impossibile caricare il Brain Profile: nessuna configurazione brain trovata nei percorsi previsti`. The workflow's setup step writes the literal placeholder text `brain_profile_configuration_content` to `~/.config/coa/brain_profile.yaml`; file existence alone does not establish a valid Brain profile, and the guest did not find a usable profile at its expected search locations.
+- Other distribution matrix jobs also reported failures in the run list; their individual logs still need classification before attributing a common root cause. Ubuntu 26.04 was still in progress at the time of this audit.
+
+### CI remediation / acceptance
+
+1. Provision Vagrant and its provider explicitly on hosted runners, or run the Vagrant matrix on a supported self-hosted runner; fail early with a clear dependency diagnostic.
+2. Replace placeholder Brain profile content with a minimal schema-valid, distro-appropriate fixture, install it into the guest at the exact path the Go loader reads, and add a unit test for profile discovery/validation.
+3. Separate CLI smoke tests from destructive/long-running remaster integration tests so missing test infrastructure cannot be mistaken for product regressions and so integration failures remain diagnosable.
+4. Capture and classify each distro failure independently; do not retry failures blindly until the cause is understood.
+5. Require a green relevant build/test matrix before changing this PR from draft or using it as a migration baseline.
+
+These are observed CI harness failures and one product/configuration integration failure; they do not establish that all target code is broken, nor do they validate the port. No workflow or runtime code was changed during this audit update.
