@@ -1,6 +1,6 @@
 # GME: legacy `all-features` → new-generation port inventory
 
-**Status:** inventory and plan only; no feature payload has been copied yet.  
+**Status:** inventory and architecture-compatibility checkpoint; no feature payload has been copied yet.  
 **Source repository:** `Interested-Deving-1896/penguins-eggs`  
 **Source branch:** `all-features`  
 **Source commit:** `12f271aafb310522f5c7282993f5535739039e62`  
@@ -18,6 +18,18 @@ Maintain two independently usable variants:
 2. **New generation:** create a corresponding `all-features` branch in the new Penguins-Eggs repository, containing features ported and adapted to the new architecture.
 
 The new branch must not be created by resetting, force-pushing, or blindly merging the legacy branch into the new generation. Its branch history should be based on the new generation, with reviewed, attributable port commits.
+
+## Architecture compatibility checkpoint (verified 2026-11-23)
+
+This is a cross-architecture migration, not a same-language branch copy:
+
+- Legacy `all-features` is a Node.js/TypeScript application using oclif; its `package.json` declares Node >=22 and a TypeScript build/test/lint toolchain.
+- The target `oa-tools:main` tree has no root `package.json`, `.gitmodules`, or `tsconfig.json`. Its root `Makefile` builds `oa` (C workhorse) and `coa` (Go orchestration layer).
+- The new upstream `pieroproietti/penguins-eggs:main` README independently confirms the Go/C "Brain and Muscle" architecture and describes remastering, reinstallation, Krill/Calamares, cross-distribution support, and an MCP interface.
+- Therefore legacy TypeScript commands, classes, package scripts, and Node dependencies cannot be assumed to have direct target equivalents. Port behavior through explicit Go/C interfaces, MCP/CLI contracts, or separate compatible services where appropriate. Do not add a parallel Node application to the target merely to make old files compile.
+- Target inspection confirmed `Makefile` and `coa/main.go`; direct fetches of root `package.json`, `.gitmodules`, and `tsconfig.json` returned 404. The upstream new-generation README is the source of the architecture description; implementation-level target mapping still requires source inspection.
+
+This checkpoint changes the implementation order: first build a capability-to-new-architecture map, then port a narrow vertical slice end-to-end (interface, implementation, tests, docs, packaging). Avoid bulk copying `src/`, `conf/`, or Node workflow files until each capability has a concrete target design.
 
 ## Verified inventory
 
@@ -52,7 +64,7 @@ The source inventory is concentrated in:
 - `packaging/` — 17 files
 - `assets/` — 16 files
 
-The legacy `.gitmodules` records 14 submodules, including eggs-ai, eggs-gui, immutable-framework, powerwash, incus-platform, kernel-manager, recovery, over-the-air, distrobuilder, stage3, integrations, prefix, pivot, and an os_release test fixture. Each submodule needs an independent ownership, URL, pinned-commit, license, and compatibility review. Do not replace gitlinks with copied directories or silently change their URLs.
+The legacy `.gitmodules` records **14 integration submodules plus one os_release test-fixture submodule**: eggs-ai, eggs-gui, immutable-framework, powerwash, incus-platform, kernel-manager, audit, recovery, over-the-air, distrobuilder, stage3, integrations, prefix, pivot, and the os_release fixture. Each integration submodule needs an independent ownership, URL, pinned-commit, license, and compatibility review. Do not replace gitlinks with copied directories or silently change their URLs.
 
 ## Porting policy
 
@@ -72,12 +84,13 @@ Prioritize runtime behavior and user-facing capabilities over copying repository
 1. Freeze and verify the source snapshot and record submodule gitlink SHAs.
 2. Inventory source and target files by capability, not filename alone; inspect diffs for all 192 shared paths.
 3. Build a mapping manifest with source path/commit, target path, disposition, adapter, dependency, owner, and validation evidence.
-4. Port one bounded capability at a time onto a branch based on the new generation. Preserve provenance in commit messages and the manifest.
-5. Add or adapt unit, integration, packaging, and platform tests. Validate supported distro/architecture matrices where applicable.
-6. Run dry-run conflict detection and verify no secrets, stale release artifacts, or unintended workflow permissions are introduced.
-7. Open reviewable PRs in logical batches. Do not merge a batch merely because it applies cleanly.
-8. Create the new-generation `all-features` branch only after the port baseline is coherent and validated. Keep it independently maintained and synchronized through GME rules.
-9. Verify both variants remain buildable and that backports/forward-ports are traceable.
+4. Define the new generation's stable CLI/MCP/API contracts and map legacy command behavior onto those contracts.
+5. Port one bounded vertical slice at a time onto a branch based on the new generation. Preserve provenance in commit messages and the manifest.
+6. Add or adapt unit, integration, packaging, and platform tests. Validate supported distro/architecture matrices where applicable.
+7. Run dry-run conflict detection and verify no secrets, stale release artifacts, or unintended workflow permissions are introduced.
+8. Open reviewable PRs in logical batches. Do not merge a batch merely because it applies cleanly.
+9. Create the new-generation `all-features` branch only after the port baseline is coherent and validated. Keep it independently maintained and synchronized through GME rules.
+10. Verify both variants remain buildable and that backports/forward-ports are traceable.
 
 ## Acceptance criteria
 
