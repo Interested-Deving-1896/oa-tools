@@ -14,5 +14,7 @@ Vagrant.configure("2") do |config|
   config.vm.provision "shell", inline: <<-SHELL
     set -eux
     pacman -Syu --noconfirm libxcrypt-compat
+    install -d /etc/oa-tools.d/brain.d
+    cp -a /vagrant/brain.d/. /etc/oa-tools.d/brain.d/
   SHELL
 end
