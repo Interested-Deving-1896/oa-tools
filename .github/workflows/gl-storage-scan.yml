@@ -10,82 +10,72 @@ jobs:
       GROUP_PATH: openos-project
     steps:
       - name: Scan all projects storage (all pages)
+        shell: bash
         run: |
           set -euo pipefail
-
-          # Fetch all projects under openos-project recursively, all pages
-          PAGE=1
-          ALL_PROJECTS="[]"
-          while true; do
-            BATCH=$(curl -sf -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
-              "${GL_API}/groups/${GROUP_PATH}/projects?include_subgroups=true&per_page=100&page=${PAGE}&statistics=true&with_statistics=true")
-            COUNT=$(echo "${BATCH}" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))")
-            echo "Page ${PAGE}: ${COUNT} projects"
-            if [ "${COUNT}" -eq 0 ]; then break; fi
-            ALL_PROJECTS=$(echo "${ALL_PROJECTS}${BATCH}" | python3 -c "
-import sys, json
-data = sys.stdin.read()
-# Split on the boundary between the two JSON arrays
-import re
-arrays = re.findall(r'\[.*?\]', data, re.DOTALL)
-combined = []
-for a in arrays:
-    try:
-        combined.extend(json.loads(a))
-    except:
-        pass
-print(json.dumps(combined))
-")
-            PAGE=$((PAGE + 1))
-            if [ "${PAGE}" -gt 20 ]; then break; fi  # safety cap
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+          page=1
+          while [ "$page" -le 20 ]; do
+            response="$tmp_dir/page-$page.json"
+            curl --fail --silent --show-error \
+              --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+              "${GL_API}/groups/${GROUP_PATH}/projects?include_subgroups=true&per_page=100&page=${page}&statistics=true&with_statistics=true" \
+              --output "$response"
+            count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))))' "$response")"
+            echo "Page ${page}: ${count} projects"
+            [ "$count" -gt 0 ] || break
+            page=$((page + 1))
           done
+          python3 - "$tmp_dir" <<'PY'
+          import glob
+          import json
+          import os
+          import sys
 
-          echo "${ALL_PROJECTS}" | python3 -c "
-import sys, json
+          projects = []
+          for filename in sorted(glob.glob(os.path.join(sys.argv[1], "page-*.json"))):
+              with open(filename, encoding="utf-8") as stream:
+                  projects.extend(json.load(stream))
 
-projects = json.load(sys.stdin)
-print(f'Total projects found: {len(projects)}')
-print()
+          def size(project, key):
+              return project.get("statistics", {}).get(key, 0) or 0
 
-# Sort by repository storage descending
-def repo_size(p):
-    return p.get('statistics', {}).get('repository_size', 0)
+          def fmt(value):
+              if value >= 1073741824:
+                  return "{:.1f}G".format(value / 1073741824)
+              if value >= 1048576:
+                  return "{:.1f}M".format(value / 1048576)
+              if value >= 1024:
+                  return "{:.1f}K".format(value / 1024)
+              return "{}B".format(value)
 
-projects.sort(key=repo_size, reverse=True)
+          projects.sort(key=lambda project: size(project, "repository_size"), reverse=True)
+          print("Total projects found: {}".format(len(projects)))
+          print()
+          print("{:<70} {:>10} {:>10} {:>10} {:>10}".format(
+              "Project", "Repo", "LFS", "Artifacts", "Total"))
+          print("-" * 115)
 
-print(f'{'Project':<70} {'Repo':>10} {'LFS':>10} {'Artifacts':>10} {'Total':>10}')
-print('-' * 115)
+          totals = {"repository_size": 0, "lfs_objects_size": 0,
+                    "job_artifacts_size": 0, "storage_size": 0}
+          for project in projects:
+              stats = project.get("statistics", {})
+              values = {key: stats.get(key, 0) or 0 for key in totals}
+              if not values["storage_size"]:
+                  continue
+              name = project.get("path_with_namespace", project.get("name", "?"))
+              if len(name) > 68:
+                  name = name[:65] + "..."
+              print("{:<70} {:>10} {:>10} {:>10} {:>10}".format(
+                  name, fmt(values["repository_size"]),
+                  fmt(values["lfs_objects_size"]),
+                  fmt(values["job_artifacts_size"]), fmt(values["storage_size"])))
+              for key, value in values.items():
+                  totals[key] += value
 
-total_repo = 0
-total_lfs = 0
-total_art = 0
-total_all = 0
-
-for p in projects:
-    s = p.get('statistics', {})
-    repo  = s.get('repository_size', 0)
-    lfs   = s.get('lfs_objects_size', 0)
-    art   = s.get('job_artifacts_size', 0)
-    total = s.get('storage_size', 0)
-    if total == 0:
-        continue
-    def fmt(b):
-        if b >= 1073741824: return f'{b/1073741824:.1f}G'
-        if b >= 1048576:    return f'{b/1048576:.1f}M'
-        if b >= 1024:       return f'{b/1024:.1f}K'
-        return f'{b}B'
-    name = p.get('path_with_namespace', p.get('name', '?'))
-    if len(name) > 68: name = name[:65] + '...'
-    print(f'{name:<70} {fmt(repo):>10} {fmt(lfs):>10} {fmt(art):>10} {fmt(total):>10}')
-    total_repo += repo
-    total_lfs  += lfs
-    total_art  += art
-    total_all  += total
-
-print('-' * 115)
-def fmt(b):
-    if b >= 1073741824: return f'{b/1073741824:.1f}G'
-    if b >= 1048576:    return f'{b/1048576:.1f}M'
-    return f'{b}B'
-print(f'{'TOTAL':<70} {fmt(total_repo):>10} {fmt(total_lfs):>10} {fmt(total_art):>10} {fmt(total_all):>10}')
-"
+          print("-" * 115)
+          print("{:<70} {:>10} {:>10} {:>10} {:>10}".format(
+              "TOTAL", fmt(totals["repository_size"]), fmt(totals["lfs_objects_size"]),
+              fmt(totals["job_artifacts_size"]), fmt(totals["storage_size"])))
+          PY
