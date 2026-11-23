@@ -8,8 +8,7 @@ cd "$CMD_PATH/../.."
 make
 rsync -avzP ./coa/coa "$CMD_PATH/"
 rsync -avzP ./oa/oa "$CMD_PATH/"
-mkdir -p "$CMD_PATH/coa"
-rsync -avzP ./coa/brain.d "$CMD_PATH/coa/"
+rsync -avzP ./coa/brain.d "$CMD_PATH/"
 
 cd "$CMD_PATH"
 echo "=== Install host dependencies ==="
@@ -34,4 +33,4 @@ vagrant up
 vagrant ssh -c "uname -a"
 vagrant ssh -c "/vagrant/oa --help"
 vagrant ssh -c "/vagrant/coa --help"
-vagrant ssh -c "cd /vagrant && sudo env PATH=/vagrant/oa:\$PATH ./coa/coa remaster --mode clone"
+vagrant ssh -c "cd /vagrant && sudo env PATH=/vagrant/oa:\$PATH ./coa remaster --mode clone"
