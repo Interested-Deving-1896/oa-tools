@@ -225,3 +225,12 @@ The PR's current CI is not green. Workflow runs associated with inventory commit
 5. Require a green relevant build/test matrix before changing this PR from draft or using it as a migration baseline.
 
 These are observed CI harness failures and one product/configuration integration failure; they do not establish that all target code is broken, nor do they validate the port. No workflow or runtime code was changed during this audit update.
+
+
+### Additional distro-matrix log samples
+
+Further log inspection on the same CI attempt found:
+
+- Fedora 43 failed its preflight because the workflow expected `/vagrant/brain/profile`, which was absent in the checked-out workspace. This is a fixture/path wiring failure; it is distinct from the Debian guest-side profile-discovery failure.
+- Alpine 3.23, Ubuntu 26.04, and Rocky Linux 10 each reached the guest command sequence (`oa --help`, `coa --help`, then `coa remaster --mode clone`) and exited with status 255 during the remaster SSH command. The captured log tail does not expose the underlying guest-side diagnostic, so the cause remains **unclassified**; collect verbose Vagrant/SSH output and guest logs before assigning blame.
+- These samples show the matrix has multiple independent test-harness/profile/guest-execution issues. They do not justify suppressing or skipping distro coverage. Fix the shared setup where evidence supports it, and retain per-distro diagnostics for the remaining failures.
