@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -x
+set -euxo pipefail
 export CMD_PATH=$(cd `dirname $0`; pwd)
 export PROJECT_NAME="${CMD_PATH##*/}"
 echo $PROJECT_NAME
@@ -8,8 +8,9 @@ cd $CMD_PATH
 cd ../../
 pwd
 make
-rsync -avzP ./coa/coa $CMD_PATH/
-rsync -avzP ./oa/oa $CMD_PATH/
+rsync -avzP ./coa/coa "$CMD_PATH/"
+rsync -avzP ./oa/oa "$CMD_PATH/"
+rsync -avzP ./coa/brain.d "$CMD_PATH/"
 
 cd $CMD_PATH
 echo "=== Install dependencies ==="
@@ -47,5 +48,5 @@ sleep 10
 vagrant ssh -c "uname -a"
 vagrant ssh -c "/vagrant/oa --help"
 vagrant ssh -c "/vagrant/coa --help"
-vagrant ssh -c "sudo /vagrant/coa remaster --mode clone"
+vagrant ssh -c "cd /vagrant && sudo ./coa remaster --mode clone"
 
