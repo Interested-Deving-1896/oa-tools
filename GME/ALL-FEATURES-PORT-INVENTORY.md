@@ -163,3 +163,45 @@ The following source files were inspected directly. These findings supersede any
 - Target export uses fixed host/path constants and shells out to SSH/SCP. ISO export's SSH master startup result is ignored; package export logs transfer errors but continues. Neither implementation currently demonstrates checksums, retries, structured aggregate failure, or verified destination configuration.
 - This audit inspected command entrypoints, not all called package internals. It does not establish complete implementation behavior, runtime correctness, or tests. Any parity claim requires deeper call-graph review and executable tests.
 
+
+
+## Deep package audit: Krill and Calamares (2026-11-23)
+
+Inspection continued beyond command entrypoints into `coa/pkg/krill`, `coa/pkg/calamares`, `coa/pkg/engine`, and `coa/pkg/pilot`. This revealed additional release-blocking gaps.
+
+### Krill is currently a UI prototype, not an installer
+
+Target `coa/pkg/krill/krill.go` currently:
+- Initializes the UI with hard-coded sample values (Debian 13, Italian keyboard, `eth0`, example static network values, `/dev/nvme0n1`, ext4, sample user credentials, Europe/Rome).
+- Advances through welcome/keyboard/network/disk/users/summary screens by pressing Enter; there are no input controls in the inspected model to edit those values.
+- Displays a disk-erasure warning, but the inspected code does not perform partitioning, formatting, user creation, bootloader installation, filesystem copying, or OS installation.
+- Simulates installation progress by incrementing a percentage on a timer; it is not connected to an installer backend.
+- `Run()` explicitly comments that reading real configuration and passing real data into the model is future work.
+
+**Disposition: NOT IMPLEMENTED / critical blocker.** Do not expose this as a functional installer, and do not map legacy Krill capabilities to it as ALREADY-PRESENT. The Go Krill implementation needs a real backend, validated configuration, interactive/editable forms, destructive-operation confirmation, execution, rollback/error handling, and VM-backed integration tests before it can be considered a port.
+
+### Calamares configuration has security and correctness concerns
+
+Target `coa/pkg/calamares/prepare-user-conf.go` generates a Calamares users configuration with:
+- `allowWeakPasswords: true`
+- `allowWeakPasswordsDefault: true`
+- `minLength: -1`
+- `minclass: 0`
+- dictionary and username checks disabled.
+
+This removes password-strength enforcement by default. **Security review required:** use secure defaults and make any relaxation an explicit, documented, user-selected policy rather than a silent default.
+
+Target `prepare-partition-conf.go` currently generates a fixed 100% root partition layout, chooses the first detected filesystem candidate, and writes LUKS generation `luks1`. This is not evidence of parity with the legacy installer’s Btrfs, swap, replacement-partition, encryption, or user-selected partition behavior. Verify generated configuration against actual Calamares schema and distro profiles, and add validation tests before installation use.
+
+Target `setup.go` removes the installer staging root with `os.RemoveAll(oaInstallerRoot)` before extracting assets. Confirm the constant resolves only to a dedicated application-owned staging directory; add path/symlink checks and failure-safe staging before treating setup as safe.
+
+### Remaster plan / user identity concerns
+
+Target `coa/pkg/engine/generate_plan.go` injects a default live user when a profile defines no users, including a hard-coded password hash. It also overwrites each configured user's group list with host-mirrored groups. These behaviors need explicit security and reproducibility review:
+- Do not ship a reusable default password/hash in generated live images.
+- Ensure host group mirroring is an intentional, allowlisted policy and cannot unintentionally grant elevated groups.
+- Test generated plans for secret exposure, deterministic output, and least privilege.
+
+### Revised parity disposition
+
+The earlier high-level table's Calamares and Krill entries remain **candidate overlaps only**. Krill is now classified as **NOT IMPLEMENTED / critical blocker** based on the target package source. Calamares is **ADAPT / security review required**, not equivalent. No runtime implementation or tests were changed in this audit pass.
