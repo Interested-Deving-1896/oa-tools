@@ -33,4 +33,4 @@ vagrant up
 vagrant ssh -c "uname -a"
 vagrant ssh -c "/vagrant/oa --help"
 vagrant ssh -c "/vagrant/coa --help"
-vagrant ssh -c "cd /vagrant && sudo env PATH=/vagrant/oa:\$PATH ./coa remaster --mode clone"
+vagrant ssh -c "cd /vagrant && sudo env PATH=/vagrant:\$PATH ./coa remaster --mode clone"
