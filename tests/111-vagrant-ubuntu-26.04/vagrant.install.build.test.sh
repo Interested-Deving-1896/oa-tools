@@ -10,6 +10,7 @@ pwd
 make
 rsync -avzP ./coa/coa $CMD_PATH/
 rsync -avzP ./oa/oa $CMD_PATH/
+rsync -avzP ./coa/brain.d $CMD_PATH/
 
 cd $CMD_PATH
 echo "=== Install dependencies ==="
@@ -44,6 +45,7 @@ sudo modprobe -r kvm_amd
 sudo modprobe -r kvm
 vagrant up
 sleep 10
+vagrant ssh -c "sudo install -d -m 0755 /etc/oa-tools.d/brain.d && sudo cp -a /vagrant/brain.d/. /etc/oa-tools.d/brain.d/"
 vagrant ssh -c "uname -a"
 vagrant ssh -c "/vagrant/oa --help"
 vagrant ssh -c "/vagrant/coa --help"
