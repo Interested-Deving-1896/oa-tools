@@ -1,51 +1,36 @@
 #!/usr/bin/env bash
-set -x
-export CMD_PATH=$(cd `dirname $0`; pwd)
+set -euxo pipefail
+export CMD_PATH="$(cd "$(dirname "$0")" && pwd)"
 export PROJECT_NAME="${CMD_PATH##*/}"
-echo $PROJECT_NAME
-cd $CMD_PATH
+echo "$PROJECT_NAME"
 
-cd ../../
-pwd
+cd "$CMD_PATH/../.."
 make
-rsync -avzP ./coa/coa $CMD_PATH/
-rsync -avzP ./oa/oa $CMD_PATH/
+rsync -avzP ./coa/coa "$CMD_PATH/"
+rsync -avzP ./oa/oa "$CMD_PATH/"
+rsync -avzP ./coa/brain.d "$CMD_PATH/"
 
-cd $CMD_PATH
-echo "=== Install dependencies ==="
-
+cd "$CMD_PATH"
+echo "=== Install host dependencies ==="
 sudo apt-get update
-
-sudo apt-get install -y \
-    wget \
-    curl \
-    gnupg2 \
-    software-properties-common \
-    virtualbox
+sudo apt-get install -y wget curl gnupg2 software-properties-common virtualbox
 
 echo "=== Install Vagrant ==="
-
 VAGRANT_VERSION="2.4.9"
+wget -q "https://releases.hashicorp.com/vagrant/${VAGRANT_VERSION}/vagrant_${VAGRANT_VERSION}-1_amd64.deb"
+sudo dpkg -i "vagrant_${VAGRANT_VERSION}-1_amd64.deb"
 
-wget -q \
-  https://releases.hashicorp.com/vagrant/${VAGRANT_VERSION}/vagrant_${VAGRANT_VERSION}-1_amd64.deb
-
-sudo dpkg -i vagrant_${VAGRANT_VERSION}-1_amd64.deb
-
-echo "=== Verify ==="
-
+echo "=== Verify host tools ==="
 vagrant --version
 VBoxManage --version
-cd $CMD_PATH
 ls -al
-sudo systemctl stop libvirtd
-sudo systemctl stop virtlogd
-sudo modprobe -r kvm_amd
-sudo modprobe -r kvm
+sudo systemctl stop libvirtd || true
+sudo systemctl stop virtlogd || true
+sudo modprobe -r kvm_amd || true
+sudo modprobe -r kvm || true
+
 vagrant up
-sleep 10
 vagrant ssh -c "uname -a"
 vagrant ssh -c "/vagrant/oa --help"
 vagrant ssh -c "/vagrant/coa --help"
-vagrant ssh -c "sudo /vagrant/coa remaster --mode clone"
-
+vagrant ssh -c "cd /vagrant && sudo env PATH=/vagrant:\$PATH ./coa remaster --mode clone"

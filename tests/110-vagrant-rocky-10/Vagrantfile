@@ -25,10 +25,11 @@ Vagrant.configure("2") do |config|
     vb.customize ["modifyvm", :id, "--graphicscontroller", "vmsvga"]
   end
 
-  config.vm.synced_folder ".", "/vagrant"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provision "shell", inline: <<-SHELL
     set -eux
-    # todo
-    date
+    # The oa binary currently links against the legacy libcrypt.so.1 ABI.
+    # EL10 ships the compatibility library separately from the default runtime.
+    dnf install -y libxcrypt-compat
   SHELL
 end

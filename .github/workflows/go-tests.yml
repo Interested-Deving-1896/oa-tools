@@ -1,0 +1,48 @@
+name: Go tests
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "coa/**/*.go"
+      - "coa/go.mod"
+      - "coa/go.sum"
+      - ".github/workflows/go-tests.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "coa/**/*.go"
+      - "coa/go.mod"
+      - "coa/go.sum"
+      - ".github/workflows/go-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Go unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # ratchet:step-security/harden-runner@v2
+        with:
+          egress-policy: audit
+          disable-sudo: false
+      - name: Check out source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # ratchet:actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: coa/go.mod
+          cache: true
+          cache-dependency-path: coa/go.sum
+      - name: Run Go tests
+        working-directory: coa
+        run: go test ./...
